@@ -53,8 +53,23 @@ def crop_square_reflect(image: np.ndarray, cx: int, cy: int, crop_size: int) -> 
 def process_mpidb(raw_dir: Path, crop_dir: Path) -> list[dict]:
     repo_dir = raw_dir / "MP-IDB"
     if not repo_dir.exists():
-        print(f"Cloning MP-IDB from {MPIDB_GIT} ...")
-        subprocess.run(["git", "clone", "--depth", "1", MPIDB_GIT, str(repo_dir)], check=True)
+        import shutil
+        z = raw_dir / "mpidb.zip"
+        for url in [
+            "https://github.com/Suryakant13/MP-IDB/archive/refs/heads/master.zip",
+            "https://github.com/AndreaLoddo/MP-IDB/archive/refs/heads/master.zip",
+        ]:
+            r = subprocess.run(["curl", "-fL", url, "-o", str(z)])
+            if r.returncode == 0 and z.exists() and z.stat().st_size > 1_000_000:
+                with zipfile.ZipFile(z, "r") as zf:
+                    zf.extractall(raw_dir / "_mp_tmp")
+                falc = next((raw_dir / "_mp_tmp").rglob("Falciparum"), None)
+                if falc:
+                    shutil.move(str(falc.parent), str(repo_dir))
+                    break
+        if not repo_dir.exists():
+            print("[!] MP-IDB unavailable without Kaggle auth; skipping MP-IDB.")
+            return []
 
     out_dir = crop_dir / "mpidb"
     out_dir.mkdir(parents=True, exist_ok=True)

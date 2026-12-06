@@ -1,7 +1,7 @@
 """
 app/cropper.py
 Automatic RBC detection, Chula LAB stain matching, phone-eyepiece conversion,
-and scale-preserving center cropping.
+and dual-scale center cropping (RBC Morphology + Malaria).
 """
 
 from dataclasses import dataclass
@@ -21,7 +21,8 @@ class DetectedCell:
     cy: int
     bbox: Tuple[int, int, int, int]  # (x, y, w, h)
     area: float
-    crop_bgr: np.ndarray
+    crop_bgr: np.ndarray          # Stain-matched (if enabled) for RBC morphology
+    malaria_crop_bgr: np.ndarray  # Natural Giemsa colors at ~1.4x diam for Malaria
 
 
 def match_chula_stain(bgr: np.ndarray) -> np.ndarray:
@@ -43,7 +44,7 @@ def match_chula_stain(bgr: np.ndarray) -> np.ndarray:
 
     a_denom = float(src_fg[1] - src_bg[1])
     a_scale = float(np.clip((CHULA_FG_LAB[1] - CHULA_BG_LAB[1]) / a_denom, 0.5, 2.0)) if a_denom > 2.0 else 1.0
-    lab[:, :, 1] = (lab[:, :, 1]) + (a_scale - 1.0) * (lab[:, :, 1] - src_bg[1]) + (CHULA_BG_LAB[1] - src_bg[1])
+    lab[:, :, 1] = lab[:, :, 1] + (a_scale - 1.0) * (lab[:, :, 1] - src_bg[1]) + (CHULA_BG_LAB[1] - src_bg[1])
 
     b_denom = float(src_fg[2] - src_bg[2])
     b_scale = float(np.clip((CHULA_FG_LAB[2] - CHULA_BG_LAB[2]) / b_denom, 0.5, 2.0)) if b_denom < -2.0 else 1.0
@@ -166,7 +167,7 @@ def convert_phone_eyepiece_to_chula(
     bgr: np.ndarray,
     fov_margin: float = 0.88,
     target_cell_diam: float = 42.0,
-    apply_stain_match: bool = True,
+    apply_stain_match: bool = False,
 ) -> Tuple[np.ndarray, float]:
     fov = _crop_eyepiece_fov(bgr, margin_ratio=fov_margin)
     fh, fw = fov.shape[:2]
@@ -215,12 +216,11 @@ def convert_phone_eyepiece_to_chula(
     chula_scale = float(np.clip(target_cell_diam / max(10.0, est_diam), 0.35, 3.0))
     new_w, new_h = max(128, int(round(ww * chula_scale))), max(128, int(round(wh * chula_scale)))
     interp = cv2.INTER_AREA if chula_scale < 1.0 else cv2.INTER_CUBIC
-    chula_bgr = cv2.resize(flat, (new_w, new_h), interpolation=interp)
+    rescaled_bgr = cv2.resize(flat, (new_w, new_h), interpolation=interp)
 
     if apply_stain_match:
-        chula_bgr = match_chula_stain(chula_bgr)
-
-    return chula_bgr, est_diam
+        return match_chula_stain(rescaled_bgr), est_diam
+    return rescaled_bgr, est_diam
 
 
 def crop_center_patch(image: np.ndarray, cx: int, cy: int, crop_size: int = 96) -> np.ndarray:
@@ -368,6 +368,9 @@ def detect_and_crop_rbcs(
     else:
         used_crop = crop_size
 
+    malaria_crop_size = max(56, int(round(median_diam * 1.40)))
+    malaria_crop_size += malaria_crop_size % 2
+
     candidates = []
     for lbl, x0, y0, bw, bh, area, cx, cy in raw_comps:
         if split_touching and area > 1.30 * median_area:
@@ -421,6 +424,7 @@ def detect_and_crop_rbcs(
             continue
 
         patch = crop_center_patch(clf_bgr, cx, cy, crop_size=used_crop)
+        m_patch = crop_center_patch(bgr, cx, cy, crop_size=malaria_crop_size)
         cells.append(
             DetectedCell(
                 cell_id=cell_idx,
@@ -429,6 +433,7 @@ def detect_and_crop_rbcs(
                 bbox=(x0, y0, bw, bh),
                 area=area,
                 crop_bgr=patch,
+                malaria_crop_bgr=m_patch,
             )
         )
         cell_idx += 1

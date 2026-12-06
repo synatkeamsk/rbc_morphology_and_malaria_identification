@@ -225,14 +225,14 @@ def main():
                 st_trues.extend(st_t[valid_st].tolist())
 
     print("\n=== SPECIES VALIDATION REPORT ===")
-    print(classification_report(sp_trues, sp_preds, target_names=sp_names, digits=4, zero_division=0))
+    print(classification_report(sp_trues, sp_preds, labels=list(range(len(sp_names))), target_names=sp_names, digits=4, zero_division=0))
     print("\n=== FORM STAGE VALIDATION REPORT ===")
-    print(classification_report(st_trues, st_preds, target_names=st_names, digits=4, zero_division=0))
+    print(classification_report(st_trues, st_preds, labels=list(range(len(st_names))), target_names=st_names, digits=4, zero_division=0))
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
-    sns.heatmap(confusion_matrix(sp_trues, sp_preds), annot=True, fmt="d", cmap="Blues", xticklabels=sp_names, yticklabels=sp_names, ax=axes[0])
+    sns.heatmap(confusion_matrix(sp_trues, sp_preds, labels=list(range(len(sp_names)))), annot=True, fmt="d", cmap="Blues", xticklabels=sp_names, yticklabels=sp_names, ax=axes[0])
     axes[0].set_title("Plasmodium Species (Val)")
-    sns.heatmap(confusion_matrix(st_trues, st_preds), annot=True, fmt="d", cmap="Greens", xticklabels=st_names, yticklabels=st_names, ax=axes[1])
+    sns.heatmap(confusion_matrix(st_trues, st_preds, labels=list(range(len(st_names)))), annot=True, fmt="d", cmap="Greens", xticklabels=st_names, yticklabels=st_names, ax=axes[1])
     axes[1].set_title("Parasite Form Stage (Val)")
     plt.tight_layout()
     plt.savefig(out_dir / "confusion_matrix_malaria.png", dpi=150)

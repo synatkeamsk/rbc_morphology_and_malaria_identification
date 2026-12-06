@@ -1,4 +1,4 @@
-# SmearScope: Hematology & Malaria Peripheral Blood Smear AI
+# SmearScope: Red Blood Cell Morphology Classification & Malaria Peripheral Blood Smear 
 
 [![Open RBC Notebook in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/synatkeamsk/rbc-morphology/blob/main/notebooks/colab_train.ipynb)
 [![Open Malaria Notebook in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/synatkeamsk/rbc-morphology/blob/main/notebooks/colab_train_malaria.ipynb)
